@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Outfit", system-ui, sans-serif;
+  --color-brand-50: #F4FBFD; --color-brand-100: #E9F0F3; --color-brand-200: #B3CFD8;
+  --color-brand-400: #50A6BA; --color-brand-500: #1C8394; --color-brand-700: #1B697E; --color-brand-hover: #155668;
+  --color-n-50: #F8F9FA; --color-n-100: #F2F4F7; --color-n-200: #EAECF0; --color-n-300: #D0D5DD;
+  --color-n-400: #98A2B3; --color-n-500: #667085; --color-n-600: #475467; --color-n-900: #0C111D;
+  --color-bg: #F5F5F5; --color-ok: #0D813D; --color-bad: #A73333;
+}
+
+@layer base {
+  body { background: #F5F5F5; color: #0C111D; font: 300 14px/1.45 var(--font-sans); }
+  h1, h2, h3, h4, th, strong, b { font-weight: 400; }
+  :focus-visible { outline: 2px solid #1B697E; outline-offset: 2px; }
+  button, a, select, label.tap { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .4; }
+  input[type=checkbox] { appearance: none; width: 18px; height: 18px; border: 1px solid #667085; border-radius: 4px; background: #fff; flex: none; }
+  input[type=checkbox]:checked { background: #1B697E url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M4 9l3 3 7-7'/%3E%3C/svg%3E"); border-color: #1B697E; }
+}
+
+@layer components {
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 12px; background: #fff; border: 1px solid #EAECF0; color: #475467; white-space: nowrap; }
+  .btn:hover:not(:disabled) { background: #F8F9FA; }
+  .btn-primary { background: #1B697E; border-color: #1B697E; color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #155668; }
+  .field { display: flex; flex-direction: column; gap: 4px; color: #475467; font-size: 14px; }
+  .input { height: 44px; width: 100%; border: 1px solid #D0D5DD; border-radius: 8px; padding: 0 12px; background: #fff; color: #0C111D; }
+}
+
+.card-on { background: radial-gradient(120% 130% at 50% 0%, #1C8394, #1B697E); color: #fff; }
+.skeleton { background: #EAECF0; border-radius: 8px; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Até 820: cada linha da tabela vira ficha */
+@media (max-width: 820px) {
+  .rtable, .rtable tbody, .rtable tr, .rtable td { display: block; width: 100%; }
+  .rtable thead { display: none; }
+  .rtable tr { position: relative; border: 1px solid #EAECF0; border-radius: 8px; margin-bottom: 8px; padding: 8px 0; height: auto; }
+  .rtable td { display: flex; justify-content: space-between; gap: 16px; min-height: 32px; align-items: center; padding: 0 16px; max-width: none; text-align: right; }
+  .rtable td[data-label]::before { content: attr(data-label); color: #667085; text-align: left; flex: none; }
+}
+
+@media print {
+  body { background: #fff; }
+  body:has(.print-area) * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible !important; }
+  .print-area { position: absolute; inset: 0 0 auto 0; max-height: none !important; overflow: visible !important; }
+  .no-print { display: none !important; }
+}
