@@ -73,8 +73,29 @@ for (const [name, total] of [['Ordens de serviço', 19], ['Chamados', 16], ['Man
   await p.getByText(`Exibindo 1-10 de ${total}`).waitFor()
 }
 if (shots) await p.screenshot({ path: `${shots}/recebimentos.png` })
-await p.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: 'Calculadora de HD' }).click()
+await p.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: 'Câmera e HD' }).click()
 await p.getByText('HD comercial sugerido').waitFor()
+
+// sugestão de câmera muda com as respostas, alimenta o HD e vira orçamento
+const sugestao = p.getByTestId('sugestao')
+assert.equal(await sugestao.textContent(), 'Bullet 4 MP, lente 2,8 mm')
+await p.getByLabel('O que precisa enxergar').selectOption('Identificar um desconhecido')
+await p.getByLabel('Distância (m)').fill('100')
+await p.getByText('Não cobre a distância').waitFor()
+await p.getByLabel('Distância (m)').fill('8')
+await p.getByText('Cobre a distância', { exact: true }).waitFor()
+await p.getByLabel('Infraestrutura').selectOption('Só há Wi-Fi')
+await p.getByText('IP Wi-Fi', { exact: true }).waitFor()
+assert.equal(await p.getByText(/switch PoE/).count(), 0, 'Wi-Fi não usa switch PoE')
+await p.getByLabel('Quantidade').fill('6')
+assert.equal(await p.getByLabel('Câmeras', { exact: true }).inputValue(), '6')
+await p.getByLabel('Marca e modelo').fill('Modelo Teste')
+await p.getByLabel('Custo por unidade (R$)').fill('200')
+if (shots) await p.screenshot({ path: `${shots}/camera.png`, fullPage: true })
+await p.getByRole('button', { name: 'Criar orçamento' }).click()
+assert.equal(await p.getByRole('dialog').getByLabel('Serviço *').inputValue(), '6 × Modelo Teste (Residência)')
+assert.equal(await p.getByRole('dialog').getByLabel('Custo dos equipamentos (R$)').inputValue(), '1200')
+await p.keyboard.press('Escape')
 
 for (const width of [768, 360]) {
   const m = await open(width, 800)

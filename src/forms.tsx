@@ -19,8 +19,8 @@ function shrink(file: File): Promise<string> {
   })
 }
 
-export function RecordForm({ def, row, onSave, onClose }: { def: ModuleDef; row?: Row; onSave: (r: Row) => void; onClose: () => void }) {
-  const [v, setV] = useState<Row>(() => (row ? { ...row } : { id: uid(), ...Object.fromEntries(def.fields.map(f => [f.key, f.init?.() ?? ''])) }))
+export function RecordForm({ def, row, preset, onSave, onClose }: { def: ModuleDef; row?: Row; preset?: Record<string, unknown>; onSave: (r: Row) => void; onClose: () => void }) {
+  const [v, setV] = useState<Row>(() => (row ? { ...row } : { id: uid(), ...Object.fromEntries(def.fields.map(f => [f.key, f.init?.() ?? ''])), ...preset }))
   const [error, setError] = useState('')
   const set = (k: string, value: unknown) => setV(s => ({ ...s, [k]: value }))
   const quote = def.id === 'orcamentos' ? price(v) : null

@@ -7,7 +7,7 @@ Sistema web de gestão para instaladores de CFTV. Nome provisório. **Todos os d
 | Tela | Dor que atende |
 |---|---|
 | Orçamentos | Custo invisível: horas, deslocamento, desgaste e imposto. Proposta separa equipamento de mão de obra |
-| Calculadora de HD | HD, banda e potência do switch PoE |
+| Câmera e HD | Sugere tipo, resolução e lente conforme o uso, vira orçamento e calcula HD, banda e PoE |
 | Ordens de serviço | Checklist, fotos e termo de garantia |
 | Chamados | Separa garantia de visita cobrada |
 | Manutenções | Próxima preventiva e HD sem gravar |

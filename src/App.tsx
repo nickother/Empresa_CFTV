@@ -3,7 +3,7 @@ import { IconBell, IconCalculator, IconChevronsLeft, IconChevronsRight, IconDevi
 import { CHECKLIST, MODULES, TECNICOS, coverage, seed, type ModuleDef, type ModuleId, type Row } from './data'
 import { addDays, dateBR, downloadCsv, money, parseCsv, today, uid, whatsapp } from './util'
 import ListPage, { type ListProps } from './ListPage'
-import Calc from './Calc'
+import Advisor from './Advisor'
 import { Document, RecordForm } from './forms'
 import { MenuItem, Modal, Popover } from './ui'
 
@@ -34,7 +34,7 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [drawer, setDrawer] = useState(false)
   const [mini, setMini] = useState(false)
-  const [form, setForm] = useState<{ row?: Row } | null>(null)
+  const [form, setForm] = useState<{ row?: Row; preset?: Record<string, unknown> } | null>(null)
   const [doc, setDoc] = useState<{ kind: 'proposta' | 'garantia'; row: Row } | null>(null)
   const [confirm, setConfirm] = useState<string[] | null>(null)
   const [help, setHelp] = useState(false)
@@ -133,7 +133,7 @@ export default function App() {
 
   const sections = [...new Set(MODULES.map(m => m.section))].map(s => ({
     name: s,
-    items: [...MODULES.filter(m => m.section === s).map(m => ({ id: m.id as View, title: m.title, icon: m.icon })), ...(s === 'Comercial' ? [{ id: 'calculadora' as View, title: 'Calculadora de HD', icon: IconCalculator }] : [])],
+    items: [...MODULES.filter(m => m.section === s).map(m => ({ id: m.id as View, title: m.title, icon: m.icon })), ...(s === 'Comercial' ? [{ id: 'calculadora' as View, title: 'Câmera e HD', icon: IconCalculator }] : [])],
   }))
   const round = 'relative grid size-[52px] place-items-center rounded-full border border-n-200 text-n-600 hover:bg-n-50 max-md:size-11'
 
@@ -164,13 +164,13 @@ export default function App() {
         <header className="no-print flex h-[84px] items-center gap-2 border-b border-n-200 bg-white px-4">
           <button type="button" className="grid size-11 place-items-center min-[821px]:hidden" aria-label="Abrir menu" onClick={() => setDrawer(true)}><IconMenu2 size={24} /></button>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl max-md:text-lg">{def?.title ?? 'Calculadora de HD e PoE'}</h1>
-            <p className="truncate text-xs text-n-500">{def?.section ?? 'Comercial'} / {def?.title ?? 'Calculadora'} · dados de exemplo</p>
+            <h1 className="truncate text-2xl max-md:text-lg">{def?.title ?? 'Câmera e HD'}</h1>
+            <p className="truncate text-xs text-n-500">{def?.section ?? 'Comercial'} / {def?.title ?? 'Câmera e HD'} · dados de exemplo</p>
           </div>
           <Popover label={`Alertas, ${alerts.length}`} className={round} align="right" button={<><IconBell size={20} />{alerts.length > 0 && <span className="absolute -top-1 -right-1 rounded bg-brand-100 px-1.5 text-xs text-brand-700">{alerts.length}</span>}</>}>
             {close => alerts.length ? alerts.map(a => <MenuItem key={a.label} icon={<IconBell size={18} />} onClick={() => { close(); go(a.id, a.card) }}>{a.n} {a.label}</MenuItem>) : <p className="p-2 text-n-500">Nenhum alerta.</p>}
           </Popover>
-          <button type="button" className={`${round} max-[420px]:hidden`} aria-label="Abrir calculadora" onClick={() => go('calculadora')}><IconCalculator size={20} /></button>
+          <button type="button" className={`${round} max-[420px]:hidden`} aria-label="Sugerir câmera e calcular HD" onClick={() => go('calculadora')}><IconCalculator size={20} /></button>
           <button type="button" className={round} aria-label="Sobre a demonstração" onClick={() => setHelp(true)}><IconHelp size={20} /></button>
           <span role="img" aria-label="Usuário de exemplo: Instalador Demo" className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-100 text-brand-700 max-md:hidden">ID</span>
         </header>
@@ -191,11 +191,11 @@ export default function App() {
             <ListPage key={def.id} def={def} rows={data[def.id]} card={cards[def.id] ?? 0} setCard={i => setCards(c => ({ ...c, [def.id]: i }))}
               onAdd={() => setForm({})} onEdit={row => setForm({ row })} onDelete={setConfirm} onExport={rows => exportRows(def, rows)}
               onImport={f => importRows(def, f)} onRefresh={() => { setData(load()); setLoading(true) }} onAction={r => action(def, r)} extra={extras(def.id)} />
-          ) : <Calc />}
+          ) : <Advisor onQuote={preset => { setForm({ preset }); go('orcamentos') }} />}
         </main>
       </div>
 
-      {form && def && <RecordForm def={def} row={form.row} onClose={() => setForm(null)} onSave={r => {
+      {form && def && <RecordForm def={def} row={form.row} preset={form.preset} onClose={() => setForm(null)} onSave={r => {
         save(def.id, def.id === 'ordens' && !r.numero ? { ...r, numero: nextNumber() } : r); setForm(null); notify('Salvo.')
       }} />}
       {doc && <Document {...doc} onClose={() => setDoc(null)} />}
