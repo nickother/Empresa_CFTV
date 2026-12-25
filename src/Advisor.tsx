@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import Calc from './Calc'
+import Purpose from './Purpose'
+import { merge } from './interpret'
 import { IconAlertTriangle, IconBrandWhatsapp, IconCheck, IconFileInvoice } from '@tabler/icons-react'
-import { INFRAS, INITIAL, LOCAIS, NIVEIS, NOITES, OBJETIVOS, USOS, suggest, type Answers } from './advisor'
+import { FINALIDADES, INFRAS, INITIAL, LOCAIS, NIVEIS, NOITES, OBJETIVOS, USOS, aplicarFinalidade, suggest, type Answers } from './advisor'
 import { whatsapp } from './util'
 
 const CATALOGO = 'obracerta-catalogo'
@@ -11,6 +13,7 @@ const loadCatalog = (): Record<string, Item> => { try { return JSON.parse(localS
 export default function Advisor({ onQuote }: { onQuote: (quote: Record<string, unknown>) => void }) {
   const [a, setA] = useState<Answers>(INITIAL)
   const [catalog, setCatalog] = useState(loadCatalog)
+  const [texto, setTexto] = useState('')
   const s = suggest(a)
   const key = `${s.tecnologia} | ${s.nome}`
   const item = catalog[key] ?? { modelo: '', custo: '' }
@@ -34,22 +37,26 @@ export default function Advisor({ onQuote }: { onQuote: (quote: Record<string, u
   const quote = () => {
     const custo = (Number(item.custo) || 0) * quantidade
     onQuote({
-      servico: `${quantidade} × ${item.modelo || s.nome} (${a.uso})`,
+      servico: `${quantidade} × ${item.modelo || s.nome} (${a.finalidade.toLowerCase()})`,
       equipCusto: custo, equipVenda: Math.round(custo * 1.2), horasInstalacao: quantidade * (a.infra === 'Cabo de rede novo (IP com PoE)' ? 1.5 : 1),
     })
   }
   const share = () => whatsapp([
     `Sugestão de câmera para ${a.uso.toLowerCase()}:`,
     `${quantidade} × ${item.modelo || s.nome} (${s.tecnologia})`,
-    `Objetivo: ${a.objetivo.toLowerCase()} a ${a.distancia} m.`,
+    `Finalidade: ${a.finalidade.toLowerCase()}, a ${a.distancia} m.`,
     ...s.requisitos.map(r => `• ${r}`),
   ].join('\n'))
 
   return (
     <>
+    <Purpose text={texto} onText={setTexto} onResult={r => setA(x => merge(x, r.answers))} />
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,420px)_1fr]">
       <form className="grid gap-4 rounded-2xl bg-white p-5" onSubmit={e => e.preventDefault()}>
         <h2 className="text-base">Sobre o cliente e o local</h2>
+        <label className="field">Para que é a utilização
+          <select className="input" value={a.finalidade} onChange={e => setA(x => aplicarFinalidade(x, e.target.value as Answers['finalidade']))}>{Object.keys(FINALIDADES).map(o => <option key={o}>{o}</option>)}</select>
+        </label>
         {list('uso', 'Para quem é', USOS)}
         {list('local', 'Onde a câmera fica', LOCAIS)}
         {list('objetivo', 'O que precisa enxergar', Object.keys(OBJETIVOS))}

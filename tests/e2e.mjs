@@ -9,7 +9,7 @@ let pw
 try { pw = require('playwright') } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright') }
 const url = pathToFileURL('docs/index.html').href
 const shots = process.env.SHOTS
-const browser = await pw.chromium.launch()
+const browser = await pw.chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
 const errors = []
 
 async function open(width, height = 900) {
@@ -78,7 +78,74 @@ await p.getByText('HD comercial sugerido').waitFor()
 
 // sugestão de câmera muda com as respostas, alimenta o HD e vira orçamento
 const sugestao = p.getByTestId('sugestao')
-assert.equal(await sugestao.textContent(), 'Bullet 4 MP, lente 2,8 mm')
+assert.equal(await sugestao.textContent(), 'Dome 4 MP, lente 2,8 mm')
+const finalidade = p.getByLabel('Para que é a utilização')
+await finalidade.selectOption('Área externa ou perímetro')
+assert.match(await sugestao.textContent(), /^Bullet/)
+await p.getByText(/Visão noturna com infravermelho de ao menos 13 m/).waitFor()
+// toda finalidade tem sugestão que cobre a distância padrão
+for (const nome of await finalidade.locator('option').allTextContents()) {
+  await finalidade.selectOption(nome)
+  await p.getByText('Cobre a distância', { exact: true }).waitFor()
+}
+await finalidade.selectOption('Monitorar o caixa')
+
+// campo livre: sem chave, leitura por palavras-chave
+const texto = p.getByLabel('Explique a finalidade')
+await texto.fill('Quero vigiar o muro dos fundos, área externa e escuro, uns 12 metros')
+await p.getByRole('button', { name: 'Analisar finalidade' }).click()
+await p.getByText('Análise por palavras-chave').waitFor()
+assert.equal(await finalidade.inputValue(), 'Área externa ou perímetro')
+assert.equal(await p.getByLabel('Distância (m)').inputValue(), '12')
+assert.equal(await p.getByLabel('Como é à noite').inputValue(), 'Escuro total')
+
+// com chave: a chamada à API é simulada, sem rede nem custo
+let pedido, status = 200
+await p.route('https://generativelanguage.googleapis.com/**', async route => {
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
+  if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+  pedido = route.request().postDataJSON()
+  const saida = { finalidade: 'Monitorar o caixa', local: 'Interno', objetivo: 'Ler notas e detalhes nas mãos', noite: 'Há alguma luz à noite', infra: 'Cabo de rede novo (IP com PoE)', distancia: 2, quantidade: 2, audio: false, alertas: false, ouvido: 'fala simulada', analise: 'Análise simulada.', cuidados: ['Ponto simulado.'] }
+  const corpo = status === 200
+    ? { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(saida) }] } }] }
+    : { error: { code: status, message: 'API key not valid' } }
+  await route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(corpo) })
+})
+await p.getByText('Ligar a IA').click()
+await p.getByLabel('Chave da API do Gemini (Google)').fill('chave-de-teste')
+await p.getByRole('button', { name: 'Analisar com IA' }).click()
+await p.getByText('Análise simulada.').waitFor()
+assert.equal(pedido.generationConfig.responseMimeType, 'application/json')
+assert.equal(await finalidade.inputValue(), 'Monitorar o caixa')
+assert.equal(await p.getByLabel('Quantidade').inputValue(), '2')
+assert.equal(await p.evaluate(() => JSON.stringify(localStorage).includes('chave-de-teste')), false, 'a chave não pode ir para o localStorage')
+status = 400
+const antes = errors.length
+await p.getByRole('button', { name: 'Analisar com IA' }).click()
+await p.getByText(/Chave de API recusada/).waitFor()
+errors.splice(antes) // o navegador registra o erro simulado no console
+await finalidade.selectOption('Monitorar o caixa')
+
+// áudio gravado vai para a IA como WAV (microfone simulado pelo navegador)
+status = 200
+await texto.fill('')
+await p.getByRole('button', { name: 'Gravar áudio' }).click()
+await p.waitForTimeout(1500)
+await p.getByRole('button', { name: /Parar/ }).click()
+await p.getByLabel('Ouvir o áudio').waitFor()
+await p.getByRole('button', { name: 'Analisar com IA' }).click()
+await p.getByText('No áudio, entendi').waitFor()
+const parte = pedido.contents[0].parts[0].inlineData
+assert.equal(parte.mimeType, 'audio/wav')
+assert.equal(Buffer.from(parte.data, 'base64').subarray(0, 4).toString(), 'RIFF')
+await p.getByRole('button', { name: 'Remover áudio' }).click()
+assert.equal(await p.getByLabel('Ouvir o áudio').count(), 0)
+// arquivo anexado também é convertido
+await p.getByTestId('arquivo-audio').setInputFiles({ name: 'a.wav', mimeType: 'audio/wav', buffer: Buffer.from(parte.data, 'base64') })
+await p.getByLabel('Ouvir o áudio').waitFor()
+await p.getByRole('button', { name: 'Remover áudio' }).click()
+await p.getByLabel('Chave da API do Gemini (Google)').fill('')
+await p.getByLabel('Alerta de pessoa ou veículo').check()
 await p.getByLabel('O que precisa enxergar').selectOption('Identificar um desconhecido')
 await p.getByLabel('Distância (m)').fill('100')
 await p.getByText('Não cobre a distância').waitFor()
@@ -93,7 +160,7 @@ await p.getByLabel('Marca e modelo').fill('Modelo Teste')
 await p.getByLabel('Custo por unidade (R$)').fill('200')
 if (shots) await p.screenshot({ path: `${shots}/camera.png`, fullPage: true })
 await p.getByRole('button', { name: 'Criar orçamento' }).click()
-assert.equal(await p.getByRole('dialog').getByLabel('Serviço *').inputValue(), '6 × Modelo Teste (Residência)')
+assert.equal(await p.getByRole('dialog').getByLabel('Serviço *').inputValue(), '6 × Modelo Teste (monitorar o caixa)')
 assert.equal(await p.getByRole('dialog').getByLabel('Custo dos equipamentos (R$)').inputValue(), '1200')
 await p.keyboard.press('Escape')
 
