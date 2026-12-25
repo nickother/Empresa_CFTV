@@ -1,26 +1,34 @@
 import { useState } from 'react'
 import Calc from './Calc'
 import Purpose from './Purpose'
+import Line, { Card } from './Models'
+import { CAMERAS, indicar, problemas, type Camera } from './catalog'
 import { merge } from './interpret'
 import { IconAlertTriangle, IconBrandWhatsapp, IconCheck, IconFileInvoice } from '@tabler/icons-react'
 import { FINALIDADES, INFRAS, INITIAL, LOCAIS, NIVEIS, NOITES, OBJETIVOS, USOS, aplicarFinalidade, suggest, type Answers } from './advisor'
 import { whatsapp } from './util'
 
-const CATALOGO = 'obracerta-catalogo'
-type Item = { modelo: string; custo: string }
-const loadCatalog = (): Record<string, Item> => { try { return JSON.parse(localStorage.getItem(CATALOGO) ?? '{}') ?? {} } catch { return {} } }
+const CUSTOS = 'obracerta-custos'
+const loadCosts = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(CUSTOS) ?? '{}') ?? {} } catch { return {} } }
 
 export default function Advisor({ onQuote }: { onQuote: (quote: Record<string, unknown>) => void }) {
   const [a, setA] = useState<Answers>(INITIAL)
-  const [catalog, setCatalog] = useState(loadCatalog)
+  const [costs, setCosts] = useState(loadCosts)
   const [texto, setTexto] = useState('')
+  const [picked, setPicked] = useState({ para: '', modelo: '' })
   const s = suggest(a)
-  const key = `${s.tecnologia} | ${s.nome}`
-  const item = catalog[key] ?? { modelo: '', custo: '' }
+  const { atendem, ressalva } = indicar(a, s)
+  const caso = JSON.stringify(a)
+  // a escolha do técnico vale enquanto o caso não muda
+  const camera: Camera | undefined = (picked.para === caso ? CAMERAS.find(c => c.m === picked.modelo) : undefined) ?? atendem[0] ?? ressalva[0]
+  const ressalvas = camera ? problemas(camera, a, s) : []
+  const custoUnitario = camera ? costs[camera.m] ?? '' : ''
+  const nome = camera ? `Intelbras ${camera.m}` : s.nome
+  const use = (c: Camera) => setPicked({ para: caso, modelo: c.m })
   const set = <K extends keyof Answers>(k: K, v: Answers[K]) => setA(x => ({ ...x, [k]: v }))
-  const saveItem = (patch: Partial<Item>) => setCatalog(c => {
-    const next = { ...c, [key]: { ...item, ...patch } }
-    try { localStorage.setItem(CATALOGO, JSON.stringify(next)) } catch { /* sem armazenamento: fica só na tela */ }
+  const saveCost = (valor: string) => camera && setCosts(x => {
+    const next = { ...x, [camera.m]: valor }
+    try { localStorage.setItem(CUSTOS, JSON.stringify(next)) } catch { /* sem armazenamento: fica só na tela */ }
     return next
   })
 
@@ -35,15 +43,15 @@ export default function Advisor({ onQuote }: { onQuote: (quote: Record<string, u
 
   const quantidade = Math.max(1, a.quantidade)
   const quote = () => {
-    const custo = (Number(item.custo) || 0) * quantidade
+    const custo = (Number(custoUnitario) || 0) * quantidade
     onQuote({
-      servico: `${quantidade} × ${item.modelo || s.nome} (${a.finalidade.toLowerCase()})`,
+      servico: `${quantidade} × ${nome} (${a.finalidade.toLowerCase()})`,
       equipCusto: custo, equipVenda: Math.round(custo * 1.2), horasInstalacao: quantidade * (a.infra === 'Cabo de rede novo (IP com PoE)' ? 1.5 : 1),
     })
   }
   const share = () => whatsapp([
     `Sugestão de câmera para ${a.uso.toLowerCase()}:`,
-    `${quantidade} × ${item.modelo || s.nome} (${s.tecnologia})`,
+    `${quantidade} × ${nome} (${s.tecnologia})`,
     `Finalidade: ${a.finalidade.toLowerCase()}, a ${a.distancia} m.`,
     ...s.requisitos.map(r => `• ${r}`),
   ].join('\n'))
@@ -70,11 +78,23 @@ export default function Advisor({ onQuote }: { onQuote: (quote: Record<string, u
 
       <section aria-live="polite" className="grid gap-4">
         <div className="card-on rounded-2xl p-5">
-          <p className="text-xs">Câmera sugerida</p>
-          <p className="text-2xl" data-testid="sugestao">{s.nome}</p>
-          <p className="text-base">{s.tecnologia}</p>
-          <p className={`mt-3 inline-flex items-center gap-1 rounded bg-white px-2 py-1 text-xs ${s.atende ? 'text-ok' : 'text-bad'}`}>{s.atende ? <IconCheck size={16} /> : <IconAlertTriangle size={16} />}{s.atende ? 'Cobre a distância' : 'Não cobre a distância'}</p>
+          <p className="text-xs">Câmera Intelbras sugerida</p>
+          <p className="text-2xl" data-testid="modelo">{camera ? nome : 'Nenhum modelo da linha atende a este caso'}</p>
+          <p className="text-base">Precisa de: <span data-testid="sugestao">{s.nome}</span> · {s.tecnologia}</p>
+          <p className={`mt-3 inline-flex items-center gap-1 rounded bg-white px-2 py-1 text-xs ${camera && !ressalvas.length ? 'text-ok' : 'text-bad'}`}>
+            {camera && !ressalvas.length ? <><IconCheck size={16} />Atende ao caso</> : <><IconAlertTriangle size={16} />{camera ? 'Atende com ressalva' : 'Ajuste o caso'}</>}
+          </p>
+          {ressalvas.length > 0 && <ul className="mt-2 list-disc pl-5" data-testid="ressalvas">{ressalvas.map(r => <li key={r.texto}>{r.texto}</li>)}</ul>}
         </div>
+
+        {camera && (
+          <div className="rounded-2xl bg-white p-5">
+            <h3 className="mb-2 text-base">{atendem.length ? `Opções que atendem (${atendem.length})` : 'Mais próximas, com ressalva'}</h3>
+            <ul className="grid gap-2">
+              {(atendem.length ? atendem : ressalva).slice(0, 4).map(c => <Card key={c.u} c={c} on={c.m === camera.m} onUse={() => use(c)} />)}
+            </ul>
+          </div>
+        )}
 
         {[['Por que esta', s.motivos], ['Exigir na ficha técnica', s.requisitos], ['Atenção', s.avisos]].map(([title, items]) => (items as string[]).length > 0 && (
           <div key={title as string} className="rounded-2xl bg-white p-5">
@@ -83,19 +103,18 @@ export default function Advisor({ onQuote }: { onQuote: (quote: Record<string, u
           </div>
         ))}
 
+        <Line chosen={camera?.m} onUse={use} />
+
         <div className="rounded-2xl bg-white p-5">
-          <h3 className="text-base">O modelo que você fornece</h3>
-          <p className="mb-3 text-n-500">Informe uma vez. Fica salvo neste navegador para a mesma sugestão.</p>
-          <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
-            <label className="field">Marca e modelo<input className="input" value={item.modelo} onChange={e => saveItem({ modelo: e.target.value })} /></label>
-            <label className="field">Custo por unidade (R$)<input className="input" type="number" min={0} step="any" value={item.custo} onChange={e => saveItem({ custo: e.target.value })} /></label>
-          </div>
+          <h3 className="text-base">Seu preço</h3>
+          <p className="mb-3 text-n-500">O custo fica salvo neste navegador para o modelo {camera?.m}.</p>
+          <label className="field max-w-xs">Custo por unidade (R$)<input className="input" type="number" min={0} step="any" disabled={!camera} value={custoUnitario} onChange={e => saveCost(e.target.value)} /></label>
           <div className="mt-4 flex flex-wrap justify-end gap-2">
             <button type="button" className="btn" onClick={share}><IconBrandWhatsapp size={20} />Enviar ao cliente</button>
             <button type="button" className="btn btn-primary" onClick={quote}><IconFileInvoice size={20} />Criar orçamento</button>
           </div>
         </div>
-        <p className="text-n-600">Sugestão por regras, com alcances estimados pela norma IEC 62676-4 e ângulos típicos de lente. Confirme na ficha técnica e no local.</p>
+        <p className="text-n-600">Modelos e especificações extraídos das páginas e fichas oficiais da Intelbras em dezembro de 2026, sem preço nem estoque. Alcances estimados pela norma IEC 62676-4. Confirme na ficha e no local.</p>
       </section>
     </div>
     <h2 className="mt-10 mb-4 text-2xl">HD, banda e energia</h2>

@@ -74,7 +74,8 @@ export function suggest(a: Answers): Suggestion {
   const piso = a.nivel === 'Econômico' ? 0 : a.nivel === 'Intermediário' ? 1 : 2
   // a finalidade manda: o nível de investimento nunca fica abaixo do mínimo dela
   const suficientes = resolucoes.filter(r => r >= fim.mpMinimo)
-  const opcoes = suficientes.slice(Math.min(Math.max(piso - (resolucoes.length - suficientes.length), 0), suficientes.length - 1))
+  // para placa o que decide é a câmera dedicada e a lente, não mais megapixels
+  const opcoes = placa ? [2] : suficientes.slice(Math.min(Math.max(piso - (resolucoes.length - suficientes.length), 0), suficientes.length - 1))
   let mp = opcoes[opcoes.length - 1], lente = LENTES[LENTES.length - 1], atende = false
   busca: for (const l of LENTES) for (const r of opcoes) {
     if (reach(r, l.angulo, ppm) >= a.distancia) { mp = r; lente = l; atende = true; break busca }

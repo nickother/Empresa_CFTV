@@ -36,6 +36,7 @@ O `build` gera `docs/index.html`. Faça commit dele junto com o código.
 - Os dados ficam só no navegador de quem usa. Não há login, servidor nem sincronização.
 - O WhatsApp abre com a mensagem pronta e a pessoa escolhe o contato. Nada é enviado sozinho.
 - Sem nota fiscal, cobrança Pix ou monitoramento de câmeras.
+- A sugestão indica apenas câmeras Intelbras (300 modelos, especificações extraídas das fichas oficiais em dezembro de 2026). Não traz preço nem estoque, e o catálogo não se atualiza sozinho.
 - A finalidade pode ser escrita ou dita em áudio (até 2 minutos). O áudio só é analisado com a IA ligada.
 - A análise por IA é opcional e usa a chave da API do Gemini do próprio usuário, colada na tela. A chave nunca deve ir para o código, porque o repositório é público. Para vender o sistema, leve a chamada para um servidor próprio.
 - Não registre dados reais de clientes nem senhas de câmeras.

@@ -1,7 +1,8 @@
 import { ENUMS, type Analysis } from './interpret'
 import type { Answers } from './advisor'
 
-export const MODEL = 'gemini-flash-latest'
+// o segundo modelo entra quando o primeiro está sobrecarregado
+export const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest']
 
 const SYSTEM = `Você ajuda um técnico brasileiro de CFTV a escolher câmeras. Ele descreve em texto livre para que o cliente quer a câmera.
 Analise a finalidade e preencha os campos: o que precisa ser visto, onde, a que distância, como é à noite e que infraestrutura existe. O sistema calcula resolução e lente a partir desses campos, então não sugira marcas, modelos nem preços.
@@ -27,24 +28,27 @@ export async function analyzeWithAI(apiKey: string, texto: string, wav?: string)
     ...(texto.trim() ? [{ text: texto }] : []),
     ...(wav ? [{ inlineData: { mimeType: 'audio/wav', data: wav } }] : []),
   ]
-  let res: Response
-  try {
-    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM }] },
-        contents: [{ role: 'user', parts }],
-        generationConfig: { responseMimeType: 'application/json', responseSchema: schema },
-      }),
-      signal: AbortSignal.timeout(60_000),
-    })
-  } catch {
-    throw new AiError('Sem conexão com a IA.')
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [{ role: 'user', parts }],
+    generationConfig: { responseMimeType: 'application/json', responseSchema: schema },
+  })
+  let res!: Response
+  for (const model of MODELS) {
+    try {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey }, body, signal: AbortSignal.timeout(45_000),
+      })
+    } catch {
+      if (model !== MODELS[MODELS.length - 1]) continue
+      throw new AiError('A IA não respondeu. Confira a conexão e tente de novo.')
+    }
+    if (res.status !== 503) break
   }
   if (!res.ok) {
     const message = String((await res.json().catch(() => null))?.error?.message ?? '')
     if (res.status === 401 || res.status === 403 || /api key/i.test(message)) throw new AiError('Chave de API recusada. Confira e cole de novo.')
+    if (res.status === 503) throw new AiError('A IA está sobrecarregada. Tente de novo em instantes.')
     if (res.status === 429) throw new AiError('Limite de uso da chave atingido. Tente daqui a pouco.')
     throw new AiError(`A IA devolveu erro ${res.status}.`)
   }
